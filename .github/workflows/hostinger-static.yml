@@ -27,12 +27,20 @@ jobs:
         run: npm ci
       - name: Build site
         run: npm run build
+      - name: Verify the export really pre-rendered
+        run: |
+          test -f out/index.html || { echo "out/index.html missing - build did not export"; exit 1; }
+          pages=$(find out -name index.html | wc -l)
+          echo "pre-rendered pages: $pages"
+          test "$pages" -ge 25 || { echo "expected 25+ pages, got $pages"; exit 1; }
+          grep -q "<h1" out/index.html || { echo "homepage has no h1 - not pre-rendered"; exit 1; }
+          test -f out/sitemap.xml || { echo "sitemap.xml missing from export"; exit 1; }
       - name: Publish Hostinger-ready files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           deploy_dir="$(mktemp -d)"
-          cp -R dist/. "$deploy_dir/"
+          cp -R out/. "$deploy_dir/"
           cd "$deploy_dir"
           git init --initial-branch=hostinger-deploy
           git config user.name "github-actions[bot]"
